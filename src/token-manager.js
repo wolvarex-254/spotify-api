@@ -45,18 +45,63 @@ async function fetchClientToken() {
   }
 }
 
-async function refreshToken() {
+let schedulerIntervalMinutes = 30;
+let refreshInFlight = null;
+
+// getSpotifyToken() returns only the token string; capture the expiry
+// timestamp from the token endpoint response during the call so the
+// in-memory cache never serves a token past its stated expiration.
+async function fetchTokenWithExpiry() {
+  const origFetch = global.fetch;
+  let expirationMs = null;
+  global.fetch = async (...args) => {
+    const res = await origFetch(...args);
+    try {
+      if (String(args[0]).includes('/api/token')) {
+        const data = await res.clone().json();
+        if (data && data.accessTokenExpirationTimestampMs) {
+          expirationMs = data.accessTokenExpirationTimestampMs;
+        }
+      }
+    } catch {}
+    return res;
+  };
   try {
     const token = await getSpotifyToken();
-    cachedToken = token;
-    expiresAt = Date.now() + 30 * 60 * 1000;
-    await commitToken(token);
-  } catch {}
+    return { token, expirationMs };
+  } finally {
+    global.fetch = origFetch;
+  }
+}
+
+async function refreshToken(options = {}) {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const { token, expirationMs } = await fetchTokenWithExpiry();
+      cachedToken = token;
+      const intervalMs = schedulerIntervalMinutes * 60 * 1000;
+      let cacheMs = intervalMs;
+      if (expirationMs) {
+        // Refresh serving cache at min(interval, expiry - 2min margin).
+        cacheMs = Math.min(intervalMs, expirationMs - Date.now() - 2 * 60 * 1000);
+        cacheMs = Math.max(cacheMs, 60 * 1000);
+      }
+      expiresAt = Date.now() + cacheMs;
+      console.log('[token] refreshed; serving cache valid ~' + Math.round(cacheMs / 60000) + ' min; GitHub commit ' + (options.commit === false ? 'skipped (expiry refresh)' : 'scheduled'));
+      await commitToken(token, { commitToGithub: options.commit !== false });
+    } catch (err) {
+      console.error('[token] refresh failed:', err.message);
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
 }
 
 async function getToken() {
   if (cachedToken && Date.now() < expiresAt) return cachedToken;
-  await refreshToken();
+  await refreshToken({ commit: false });
   return cachedToken;
 }
 
@@ -67,10 +112,12 @@ async function getClientToken() {
 }
 
 function startScheduler(intervalMinutes = 30) {
+  schedulerIntervalMinutes = intervalMinutes;
   const cron = require('node-cron');
   const expr = `*/${intervalMinutes} * * * *`;
-  cron.schedule(expr, refreshToken);
-  refreshToken();
+  console.log('[token] scheduler: refresh + GitHub commit every ' + intervalMinutes + ' min (cron ' + expr + '); serving cache expiry-aware');
+  cron.schedule(expr, () => refreshToken({ commit: true }));
+  refreshToken({ commit: true });
   fetchClientToken().then(t => { cachedClientToken = t; });
 }
 

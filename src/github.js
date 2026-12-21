@@ -21,12 +21,13 @@ function buildPayload(token) {
   };
 }
 
-async function commitToken(token) {
+async function commitToken(token, options = {}) {
   const payload = buildPayload(token);
   const content = JSON.stringify(payload, null, 2);
 
   fs.writeFileSync(LOCAL_PATH, content, 'utf8');
 
+  if (options.commitToGithub === false) return;
   if (!GITHUB_TOKEN || !GITHUB_REPO) return;
 
   try {
@@ -59,8 +60,9 @@ async function commitToken(token) {
     });
 
     if (!put.ok) {
-      const err = await put.text();
-      console.error('[github] commit failed:', err);
+      console.error('[github] commit failed with HTTP', put.status);
+    } else {
+      console.log('[github] committed ' + GITHUB_FILE_PATH + ' to ' + GITHUB_REPO);
     }
   } catch (err) {
     console.error('[github] error:', err.message);
