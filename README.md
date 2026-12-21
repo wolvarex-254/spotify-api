@@ -12,6 +12,8 @@
 
 **Live API:** [https://spotify.xwolf.space](https://spotify.xwolf.space)
 
+> **Need a Spotify token? Use [`GET https://spotify.xwolf.space/api/token`](https://spotify.xwolf.space/api/token)** — it always returns a fresh, valid token. The `tokens.json` file in this repo is only a snapshot committed every 30 minutes; Spotify stated token expiry is ~7 minutes, so the repo copy may already be expired mid-cycle. Do not rely on `tokens.json` for live calls.
+
 ---
 
 ## What Is This?
@@ -132,7 +134,7 @@ Error responses:
 
 ## Using the Token
 
-The `/api/token` endpoint returns an anonymous Spotify web-player access token generated via a TOTP mechanism — the same method the Spotify web player uses internally. The token is automatically refreshed every 30 minutes.
+The `/api/token` endpoint returns an anonymous Spotify web-player access token generated via a TOTP mechanism — the same method the Spotify web player uses internally. **Always fetch your token from [`https://spotify.xwolf.space/api/token`](https://spotify.xwolf.space/api/token)**: the endpoint is expiry-aware and always serves a fresh, valid token. The `tokens.json` committed to this repo every 30 minutes is just a snapshot — Spotify stated token expiry is ~7 minutes (typically usable ~15–25 minutes), so the repo copy can be expired for part of every cycle.
 
 ### Token response shape
 
@@ -201,7 +203,7 @@ def search_spotify(query):
 
 ### Token caching (recommended)
 
-The token is valid for ~1 hour. Cache it to avoid unnecessary requests:
+The token is short-lived (Spotify stated expiry ~7 minutes; typically usable ~15–25 minutes). Cache it briefly — about 5 minutes — and refetch from `/api/token` on any 401:
 
 ```js
 let _token = null;
@@ -212,7 +214,7 @@ async function getToken() {
   const res = await fetch('https://spotify.xwolf.space/api/token');
   const { access_token } = await res.json();
   _token = access_token;
-  _expiresAt = Date.now() + (3600 - 60) * 1000; // refresh 60s before expiry
+  _expiresAt = Date.now() + 5 * 60 * 1000; // cache ~5 min; refetch on 401
   return _token;
 }
 ```

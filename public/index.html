@@ -679,7 +679,7 @@
       <div class="feat-card">
         <div class="feat-icon">⚡</div>
         <div class="feat-title">Live Tokens</div>
-        <div class="feat-desc">TOTP-generated anonymous access tokens, auto-refreshed every 30 min.</div>
+        <div class="feat-desc">TOTP-generated anonymous access tokens. Fetch from /api/token for an always-fresh token.</div>
       </div>
       <div class="feat-card">
         <div class="feat-icon">🌐</div>
@@ -720,6 +720,7 @@
       <button class="btn btn-primary" id="copyTokenBtn" onclick="copyToken()" disabled>📋 Copy Token</button>
     </div>
     <p class="token-hint">Use: <code>Authorization: Bearer {token}</code></p>
+    <p class="token-hint" style="font-size:13px;">Always fetch a fresh token from <code>GET https://spotify.xwolf.space/api/token</code> — the <code>tokens.json</code> in the GitHub repo is only a 30-minute snapshot and may already be expired (Spotify stated token expiry is ~7 minutes).</p>
   </div>
 
   <!-- ── Search Playground ── -->
@@ -810,7 +811,7 @@
         <span class="doc-arrow">▶</span>
       </div>
       <div class="doc-body">
-        <p>Returns an anonymous Spotify web-player token valid for ~1 hour. Use as a Bearer token for direct Spotify API calls.</p>
+        <p>Returns an anonymous Spotify web-player token, always fresh — this endpoint is expiry-aware. Tokens are short-lived (Spotify stated expiry ~7 minutes), so fetch from here instead of the repo tokens.json snapshot, which is committed every 30 minutes and may be expired. Use as a Bearer token for direct Spotify API calls; refetch on any 401.</p>
         <div class="code-block">GET /api/token<button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
         <div class="code-block">{"provider":"WOLF TECH","creator":"Silent Wolf","success":true,"access_token":"BQ...","token_type":"Bearer"}<button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
       </div>
